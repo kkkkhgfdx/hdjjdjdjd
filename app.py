@@ -13,17 +13,43 @@ from flask import Flask
 TOKEN = '9249943805:AAHzDy4MpxV4iyWX1gPOE_gSobRYs4CrR_E'
 DATASPORTS_KEY = 'sk_live_34e3213487782fc50068df3d20a7ccf098584c2eef27aad7'
 ADMIN_ID = 6170286634 
+CHANNEL_ID = -1004215885788  # Твой канал для сохранения базы
 
 bot = telebot.TeleBot(TOKEN)
 client = DataSportsAPI(api_key=DATASPORTS_KEY)
 DB_FILE = 'betting.json'
 
-# --- FLASK ДЛЯ RENDER ---
 app = Flask(__name__)
 
 @app.route('/')
 def home():
     return "Букмекерский бот работает!"
+
+# ================= АВТОСОХРАНЕНИЕ В КАНАЛ =================
+def download_db_from_channel():
+    """Скачивает базу из канала при запуске"""
+    try:
+        chat_info = bot.get_chat(CHANNEL_ID)
+        pinned = chat_info.pinned_message
+        if pinned and pinned.document:
+            file_info = bot.get_file(pinned.document.file_id)
+            downloaded = bot.download_file(file_info.file_path)
+            with open(DB_FILE, 'wb') as f:
+                f.write(downloaded)
+            print("✅ База скачана из канала.")
+        else:
+            print("⚠️ В канале нет закрепленного файла.")
+    except Exception as e:
+        print(f"❌ Ошибка скачивания базы: {e}")
+
+def upload_db_to_channel():
+    """Отправляет обновленную базу в канал"""
+    try:
+        with open(DB_FILE, 'rb') as f:
+            msg = bot.send_document(CHANNEL_ID, f, caption="🗄 Актуальная база")
+        bot.pin_chat_message(CHANNEL_ID, msg.message_id)
+    except Exception as e:
+        print(f"❌ Ошибка загрузки базы: {e}")
 
 # ================= БАЗА ДАННЫХ =================
 def load_db():
@@ -38,6 +64,7 @@ def load_db():
 def save_db(data):
     with open(DB_FILE, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
+    upload_db_to_channel()  # Сохраняем в канал при каждом изменении
 
 # ================= БАЗОВЫЕ КОМАНДЫ =================
 
@@ -59,7 +86,7 @@ def menu(message):
         "🏆 /matches — Список матчей (ставки)\n"
         "📊 /mybets — Мои ставки\n"
         "💰 /balance — Мой баланс\n"
-        "💸 /transfer — Перевести монеты другу\n"
+        "💸 /transfer — Перевести монеты\n"
         "👤 /myid — Узнать свой ID\n"
     )
     bot.send_message(message.chat.id, text, parse_mode='Markdown')
@@ -82,20 +109,16 @@ def transfer_money(message):
     try:
         args = message.text.split()
         if len(args) < 3:
-            return bot.reply_to(message, "❌ Формат: `/transfer ID_получателя Сумма`\nПример: `/transfer 123456789 500`", parse_mode='Markdown')
+            return bot.reply_to(message, "❌ Формат: `/transfer ID_получателя Сумма`", parse_mode='Markdown')
         
         target_id = args[1]
         amount = int(args[2])
-        
-        if amount <= 0:
-            return bot.reply_to(message, "❌ Сумма должна быть больше нуля.")
         
         user_id = str(message.from_user.id)
         db = load_db()
         
         if user_id not in db["users"]: return bot.reply_to(message, "Сначала /start")
-        if target_id not in db["users"]: return bot.reply_to(message, "❌ Получатель не найден (пусть он напишет /start).")
-        if target_id == user_id: return bot.reply_to(message, "❌ Нельзя перевести самому себе.")
+        if target_id not in db["users"]: return bot.reply_to(message, "❌ Получатель не найден.")
         
         if db["users"][user_id]["balance"] < amount:
             return bot.reply_to(message, "❌ Недостаточно средств.")
@@ -104,11 +127,7 @@ def transfer_money(message):
         db["users"][target_id]["balance"] += amount
         save_db(db)
         
-        try:
-            bot.send_message(int(target_id), f"💸 **Тебе перевели {amount} 🪙!**\nОт: {db['users'][user_id]['name']}", parse_mode='Markdown')
-        except: pass
-        
-        bot.reply_to(message, f"✅ Ты перевел **{amount} 🪙** игроку {db['users'][target_id]['name']}.", parse_mode='Markdown')
+        bot.reply_to(message, f"✅ Ты перевел **{amount} 🪙** игроку.", parse_mode='Markdown')
         
     except ValueError:
         bot.reply_to(message, "❌ Введи ID и сумму через пробел.")
@@ -140,8 +159,6 @@ def today_matches(message):
             
         bot.send_message(message.chat.id, "Выбери матч для создания ставок:", reply_markup=markup)
         
-    except DataSportsAPIError as e:
-        bot.send_message(message.chat.id, f"❌ Ошибка API: {e.message}")
     except Exception as e:
         bot.send_message(message.chat.id, f"❌ Ошибка: {e}")
 
@@ -184,7 +201,6 @@ def process_coeffs(message, fixture_id, home, away):
             "k1": k1, "k2": k2,
             "pool": 0, "status": "open",
             "api_fixture_id": fixture_id,
-            "end_time": "По API"
         }
         save_db(db)
         
@@ -221,11 +237,11 @@ def monitor_match(match_id, api_fixture_id, chat_id):
                 break 
                 
         except Exception as e:
-            print(f"Ошибка проверки матча {match_id}: {e}")
+            print(f"Ошибка: {e}")
         
         time.sleep(1800)
 
-# ================= СТАВКИ =================
+# ================= СТАВКИ (ИНЛАЙН) =================
 
 @bot.message_handler(commands=['matches'])
 def list_matches_for_bets(message):
@@ -233,7 +249,7 @@ def list_matches_for_bets(message):
     active_matches = {k: v for k, v in db["matches"].items() if v["status"] == "open"}
     
     if not active_matches:
-        return bot.reply_to(message, "Сейчас нет активных матчей. Жди, пока админ их создаст.")
+        return bot.reply_to(message, "Сейчас нет активных матчей.")
     
     markup = types.InlineKeyboardMarkup(row_width=1)
     for m_id, m_data in active_matches.items():
@@ -259,25 +275,54 @@ def view_match(call):
         f"⚔️ {match['team1']} vs {match['team2']}\n"
         f"📈 Коэфф: {match['team1']} — **{match['k1']}** | {match['team2']} — **{match['k2']}**\n"
         f"💰 Банк: {match['pool']} 🪙\n\n"
-        f"Напиши сумму ставки и исход (1 или 2).\n"
-        f"Пример: `1000 1` (1000 на {match['team1']}) или `500 2` (500 на {match['team2']})."
+        f"Выбери команду:"
     )
     
-    msg = bot.send_message(call.message.chat.id, text, parse_mode='Markdown')
-    bot.register_next_step_handler(msg, lambda m: process_manual_bet(m, match_id))
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    btn1 = types.InlineKeyboardButton(f"Поставить на {match['team1']} ({match['k1']})", callback_data=f"select_{match_id}_1")
+    btn2 = types.InlineKeyboardButton(f"Поставить на {match['team2']} ({match['k2']})", callback_data=f"select_{match_id}_2")
+    markup.add(btn1, btn2)
+    
+    bot.edit_message_text(text, chat_id=call.message.chat.id, message_id=call.message.message_id, reply_markup=markup, parse_mode='Markdown')
     bot.answer_callback_query(call.id)
 
-def process_manual_bet(message, match_id):
+@bot.callback_query_handler(func=lambda call: call.data.startswith('select_'))
+def select_team(call):
+    _, match_id, outcome = call.data.split('_')
+    db = load_db()
+    
+    if match_id not in db["matches"]:
+        return bot.answer_callback_query(call.id, "❌ Матч неактуален.")
+    
+    match = db["matches"][match_id]
+    if match["status"] != "open":
+        return bot.answer_callback_query(call.id, "❌ Прием закрыт.")
+    
+    team_name = match["team1"] if outcome == "1" else match["team2"]
+    user_id = str(call.from_user.id)
+    
+    if user_id not in db["users"]:
+        db["users"][user_id] = {"name": call.from_user.first_name, "balance": 1000, "bets": []}
+        save_db(db)
+    
+    msg = bot.send_message(
+        call.message.chat.id, 
+        f"💸 Ты выбрал: **{team_name}** (Кэф: {match['k1'] if outcome == '1' else match['k2']})\n\n"
+        f"Напиши сумму ставки (у тебя {db['users'][user_id]['balance']} 🪙):",
+        parse_mode='Markdown'
+    )
+    
+    bot.register_next_step_handler(msg, lambda m: process_bet_amount(m, match_id, outcome, team_name))
+    bot.answer_callback_query(call.id)
+
+def process_bet_amount(message, match_id, outcome, team_name):
+    if message.text and message.text.startswith('/'):
+        return bot.reply_to(message, "❌ Ставка отменена.")
+    
     try:
-        args = message.text.split()
-        if len(args) < 2:
-            return bot.reply_to(message, "❌ Формат: `сумма исход` (например: `1000 1`)", parse_mode='Markdown')
-        
-        amount = int(args[0])
-        outcome = args[1]
-        
-        if outcome not in ['1', '2']:
-            return bot.reply_to(message, "❌ Исход должен быть 1 или 2.")
+        amount = int(message.text)
+        if amount <= 0:
+            return bot.reply_to(message, "❌ Сумма > 0.")
         
         user_id = str(message.from_user.id)
         db = load_db()
@@ -292,8 +337,6 @@ def process_manual_bet(message, match_id):
         db["users"][user_id]["balance"] -= amount
         match["pool"] += amount
         
-        team_name = match["team1"] if outcome == "1" else match["team2"]
-        
         db["users"][user_id]["bets"].append({
             "match_id": match_id,
             "outcome": outcome,
@@ -305,7 +348,7 @@ def process_manual_bet(message, match_id):
         bot.send_message(message.chat.id, f"✅ Ставка **{amount} 🪙** на **{team_name}** принята!", parse_mode='Markdown')
         
     except ValueError:
-        bot.reply_to(message, "❌ Введи число и исход через пробел.")
+        bot.reply_to(message, "❌ Введи число (например, 500).")
 
 @bot.message_handler(commands=['mybets'])
 def my_bets(message):
@@ -421,17 +464,15 @@ def finalize_match(match_id, winner_outcome, chat_id, auto=False):
     text = f"{prefix}\n⚔️ {match['team1']} vs {match['team2']}\n🏆 Победитель: **{win_team}**\n\n💰 Выплачено: {payout_total} 🪙\n🎉 Победителей: {winners_count}"
     bot.send_message(chat_id, text, parse_mode='Markdown')
 
-# ================= ЗАПУСК (FLASK + BOT) =================
+# ================= ЗАПУСК =================
 
 def run_bot():
+    download_db_from_channel()  # Качаем базу при старте
     print("Букмекерский бот запущен...")
     bot.polling(non_stop=True)
 
 if __name__ == '__main__':
-    # Запускаем бота в фоне
     t = threading.Thread(target=run_bot)
     t.start()
-    
-    # Запускаем Flask, чтобы Render видел порт
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)

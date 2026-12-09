@@ -521,8 +521,7 @@ def admin_profile(message):
 @bot.message_handler(commands=['deletematch'])
 def delete_match(message):
     if message.from_user.id != ADMIN_ID: return bot.reply_to(message, "⛔ Нет прав.")
-    try:
-            try:
+        try:
         args = message.text.split()
         if len(args) < 2: return bot.reply_to(message, "❌ Пример: `/deletematch 1`", parse_mode='Markdown')
         
@@ -610,3 +609,4 @@ if __name__ == '__main__':
     t.start()
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+        

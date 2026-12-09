@@ -21,6 +21,10 @@ DB_FILE = 'betting.json'
 
 app = Flask(__name__)
 
+# Память для отслеживания, кто вызвал /matches (чтобы другие не лезли)
+# Хранит: {chat_id: {"user_id": user_id, "message_id": message_id}}
+active_match_menus = {}
+
 @app.route('/')
 def home():
     return "Букмекерский бот работает!"
@@ -81,6 +85,7 @@ def menu(message):
         "🎰 **Главное меню:**\n\n"
         "🏆 /matches — Список матчей (ставки)\n"
         "📊 /mybets — Мои ставки\n"
+        "❌ /cancelbet — Отменить ставку\n"
         "💰 /balance — Мой баланс\n"
         "💸 /transfer — Перевести монеты\n"
         "👤 /myid — Узнать свой ID\n"
@@ -237,7 +242,7 @@ def monitor_match(match_id, api_fixture_id, chat_id):
         
         time.sleep(1800)
 
-# ================= СТАВКИ (ИНЛАЙН) =================
+# ================= СТАВКИ (ЗАЩИТА ОТ ДРУГИХ ИГРОКОВ) =================
 
 @bot.message_handler(commands=['matches'])
 def list_matches_for_bets(message):
@@ -246,6 +251,9 @@ def list_matches_for_bets(message):
     
     if not active_matches:
         return bot.reply_to(message, "Сейчас нет активных матчей.")
+    
+    # Запоминаем, кто вызвал меню в этом чате
+    active_match_menus[message.chat.id] = message.from_user.id
     
     markup = types.InlineKeyboardMarkup(row_width=1)
     for m_id, m_data in active_matches.items():
@@ -256,6 +264,11 @@ def list_matches_for_bets(message):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('view_'))
 def view_match(call):
+    # ПРОВЕРКА: если этот пользователь не вызывал меню в этом чате — отказ
+    owner_id = active_match_menus.get(call.message.chat.id)
+    if owner_id and call.from_user.id != owner_id:
+        return bot.answer_callback_query(call.id, "❌ Это меню не для тебя. Напиши /matches, чтобы сделать свою ставку.", show_alert=True)
+    
     match_id = call.data.split('_')[1]
     db = load_db()
     
@@ -283,9 +296,13 @@ def view_match(call):
     bot.edit_message_text(text, chat_id=call.message.chat.id, message_id=call.message.message_id, reply_markup=markup, parse_mode='Markdown')
     bot.answer_callback_query(call.id)
 
-# Кнопка "Назад"
 @bot.callback_query_handler(func=lambda call: call.data == "back_to_matches")
 def back_to_matches(call):
+    # Проверяем, что это тот же человек
+    owner_id = active_match_menus.get(call.message.chat.id)
+    if owner_id and call.from_user.id != owner_id:
+        return bot.answer_callback_query(call.id, "❌ Это меню не для тебя.", show_alert=True)
+    
     db = load_db()
     active_matches = {k: v for k, v in db["matches"].items() if v["status"] == "open"}
     
@@ -302,6 +319,11 @@ def back_to_matches(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('select_'))
 def select_team(call):
+    # ПРОВЕРКА
+    owner_id = active_match_menus.get(call.message.chat.id)
+    if owner_id and call.from_user.id != owner_id:
+        return bot.answer_callback_query(call.id, "❌ Это меню не для тебя.", show_alert=True)
+    
     _, match_id, outcome = call.data.split('_')
     db = load_db()
     
@@ -365,8 +387,13 @@ def process_bet_amount(message, match_id, outcome, team_name, coeff):
         
         bot.send_message(message.chat.id, f"✅ Ставка **{amount} 🪙** на **{team_name}** принята!\n💰 Возможный выигрыш: **{win_amount} 🪙**", parse_mode='Markdown')
         
+        # Очищаем меню (чтобы другие не мешали)
+        active_match_menus.pop(message.chat.id, None)
+        
     except ValueError:
         bot.reply_to(message, "❌ Введи число (например, 500).")
+
+# ================= МОИ СТАВКИ =================
 
 @bot.message_handler(commands=['mybets'])
 def my_bets(message):
@@ -380,6 +407,63 @@ def my_bets(message):
     for i, bet in enumerate(bets, 1):
         text += f"{i}. Матч {bet['match_id']} | {bet['team']} | {bet['amount']} 🪙\n"
     bot.send_message(message.chat.id, text, parse_mode='Markdown')
+
+# ================= ОТМЕНА СТАВКИ =================
+
+@bot.message_handler(commands=['cancelbet'])
+def cancel_bet(message):
+    user_id = str(message.from_user.id)
+    db = load_db()
+    
+    if user_id not in db["users"]:
+        return bot.reply_to(message, "Сначала /start")
+    
+    user_bets = db["users"][user_id]["bets"]
+    if not user_bets:
+        return bot.reply_to(message, "У тебя нет активных ставок для отмены.")
+    
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    for i, bet in enumerate(user_bets):
+        match = db["matches"].get(bet["match_id"])
+        if match and match["status"] == "open":
+            btn = types.InlineKeyboardButton(
+                f"❌ {match['team1']} vs {match['team2']} | {bet['team']} ({bet['amount']} 🪙)", 
+                callback_data=f"cancel_{i}"
+            )
+            markup.add(btn)
+    
+    if not markup.keyboard:
+        return bot.reply_to(message, "У тебя нет ставок на открытые матчи.")
+    
+    bot.send_message(message.chat.id, "❌ **Выбери ставку для отмены:**", reply_markup=markup, parse_mode='Markdown')
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('cancel_'))
+def process_cancel_bet(call):
+    index = int(call.data.split('_')[1])
+    user_id = str(call.from_user.id)
+    db = load_db()
+    
+    if user_id not in db["users"]:
+        return bot.answer_callback_query(call.id, "Сначала /start")
+    
+    user_bets = db["users"][user_id]["bets"]
+    if index >= len(user_bets):
+        return bot.answer_callback_query(call.id, "❌ Ставка не найдена.")
+    
+    bet = user_bets[index]
+    match = db["matches"].get(bet["match_id"])
+    
+    if not match or match["status"] != "open":
+        return bot.answer_callback_query(call.id, "❌ Матч уже завершен.")
+    
+    db["users"][user_id]["balance"] += bet["amount"]
+    match["pool"] -= bet["amount"]
+    
+    del db["users"][user_id]["bets"][index]
+    save_db(db)
+    
+    bot.answer_callback_query(call.id, f"✅ Ставка отменена! Возвращено {bet['amount']} 🪙")
+    bot.edit_message_text(f"❌ Ставка на **{bet['team']}** ({bet['amount']} 🪙) отменена.", chat_id=call.message.chat.id, message_id=call.message.message_id, parse_mode='Markdown')
 
 # ================= АДМИНСКИЕ КОМАНДЫ =================
 

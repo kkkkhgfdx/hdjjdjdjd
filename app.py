@@ -134,6 +134,34 @@ def transfer_money(message):
 
 # ================= МАТЧИ (АДМИН) =================
 
+@bot.message_handler(commands=['finishmatch'])
+def finish_match_manual(message):
+    if message.from_user.id != ADMIN_ID: 
+        return bot.reply_to(message, "⛔ Нет прав.")
+    
+    try:
+        args = message.text.split()
+        if len(args) < 3:
+            return bot.reply_to(message, "❌ Формат: `/finishmatch ID_матча Исход`\nГде исход: 1 (победа 1), 2 (победа 2) или X (ничья)", parse_mode='Markdown')
+        
+        match_id = args[1]
+        winner_outcome = args[2].upper() # Приводим к верхнему регистру (чтобы x и X работали)
+        
+        if winner_outcome not in ['1', '2', 'X']:
+            return bot.reply_to(message, "❌ Исход должен быть 1, 2 или X.")
+        
+        db = load_db()
+        if match_id not in db["matches"]:
+            return bot.reply_to(message, "❌ Матч с таким ID не найден.")
+            
+        # Отменяем таймер, если он был
+        # (в текущем коде таймеры в потоке, но если он еще ждет - мы просто перезапишем статус)
+        
+        finalize_match(match_id, winner_outcome, message.chat.id, auto=False)
+        
+    except Exception as e:
+        bot.reply_to(message, f"❌ Ошибка: {e}")
+
 @bot.message_handler(commands=['today'])
 def today_matches(message):
     if message.from_user.id != ADMIN_ID:

@@ -13,7 +13,7 @@ from flask import Flask
 TOKEN = '9249943805:AAHzDy4MpxV4iyWX1gPOE_gSobRYs4CrR_E'
 DATASPORTS_KEY = 'sk_live_34e3213487782fc50068df3d20a7ccf098584c2eef27aad7'
 ADMIN_ID = 6170286634 
-CHANNEL_ID = -1004215885788  # Твой канал для сохранения базы
+CHANNEL_ID = -1004215885788 
 
 bot = telebot.TeleBot(TOKEN)
 client = DataSportsAPI(api_key=DATASPORTS_KEY)
@@ -27,7 +27,6 @@ def home():
 
 # ================= АВТОСОХРАНЕНИЕ В КАНАЛ =================
 def download_db_from_channel():
-    """Скачивает базу из канала при запуске"""
     try:
         chat_info = bot.get_chat(CHANNEL_ID)
         pinned = chat_info.pinned_message
@@ -37,13 +36,10 @@ def download_db_from_channel():
             with open(DB_FILE, 'wb') as f:
                 f.write(downloaded)
             print("✅ База скачана из канала.")
-        else:
-            print("⚠️ В канале нет закрепленного файла.")
     except Exception as e:
         print(f"❌ Ошибка скачивания базы: {e}")
 
 def upload_db_to_channel():
-    """Отправляет обновленную базу в канал"""
     try:
         with open(DB_FILE, 'rb') as f:
             msg = bot.send_document(CHANNEL_ID, f, caption="🗄 Актуальная база")
@@ -64,7 +60,7 @@ def load_db():
 def save_db(data):
     with open(DB_FILE, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
-    upload_db_to_channel()  # Сохраняем в канал при каждом изменении
+    upload_db_to_channel()
 
 # ================= БАЗОВЫЕ КОМАНДЫ =================
 
@@ -281,9 +277,27 @@ def view_match(call):
     markup = types.InlineKeyboardMarkup(row_width=1)
     btn1 = types.InlineKeyboardButton(f"Поставить на {match['team1']} ({match['k1']})", callback_data=f"select_{match_id}_1")
     btn2 = types.InlineKeyboardButton(f"Поставить на {match['team2']} ({match['k2']})", callback_data=f"select_{match_id}_2")
-    markup.add(btn1, btn2)
+    btn_back = types.InlineKeyboardButton("⬅️ Назад к матчам", callback_data="back_to_matches")
+    markup.add(btn1, btn2, btn_back)
     
     bot.edit_message_text(text, chat_id=call.message.chat.id, message_id=call.message.message_id, reply_markup=markup, parse_mode='Markdown')
+    bot.answer_callback_query(call.id)
+
+# Кнопка "Назад"
+@bot.callback_query_handler(func=lambda call: call.data == "back_to_matches")
+def back_to_matches(call):
+    db = load_db()
+    active_matches = {k: v for k, v in db["matches"].items() if v["status"] == "open"}
+    
+    if not active_matches:
+        return bot.answer_callback_query(call.id, "Нет активных матчей.")
+    
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    for m_id, m_data in active_matches.items():
+        btn = types.InlineKeyboardButton(f"{m_data['team1']} vs {m_data['team2']}", callback_data=f"view_{m_id}")
+        markup.add(btn)
+        
+    bot.edit_message_text("🏆 **Выбери матч для ставки:**", chat_id=call.message.chat.id, message_id=call.message.message_id, reply_markup=markup, parse_mode='Markdown')
     bot.answer_callback_query(call.id)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('select_'))
@@ -299,6 +313,7 @@ def select_team(call):
         return bot.answer_callback_query(call.id, "❌ Прием закрыт.")
     
     team_name = match["team1"] if outcome == "1" else match["team2"]
+    coeff = match["k1"] if outcome == "1" else match["k2"]
     user_id = str(call.from_user.id)
     
     if user_id not in db["users"]:
@@ -307,15 +322,16 @@ def select_team(call):
     
     msg = bot.send_message(
         call.message.chat.id, 
-        f"💸 Ты выбрал: **{team_name}** (Кэф: {match['k1'] if outcome == '1' else match['k2']})\n\n"
-        f"Напиши сумму ставки (у тебя {db['users'][user_id]['balance']} 🪙):",
+        f"💸 Ты выбрал: **{team_name}** (Кэф: {coeff})\n\n"
+        f"Напиши сумму ставки (у тебя {db['users'][user_id]['balance']} 🪙).\n"
+        f"*Твой возможный выигрыш: сумма × {coeff}*",
         parse_mode='Markdown'
     )
     
-    bot.register_next_step_handler(msg, lambda m: process_bet_amount(m, match_id, outcome, team_name))
+    bot.register_next_step_handler(msg, lambda m: process_bet_amount(m, match_id, outcome, team_name, coeff))
     bot.answer_callback_query(call.id)
 
-def process_bet_amount(message, match_id, outcome, team_name):
+def process_bet_amount(message, match_id, outcome, team_name, coeff):
     if message.text and message.text.startswith('/'):
         return bot.reply_to(message, "❌ Ставка отменена.")
     
@@ -337,6 +353,8 @@ def process_bet_amount(message, match_id, outcome, team_name):
         db["users"][user_id]["balance"] -= amount
         match["pool"] += amount
         
+        win_amount = int(amount * coeff)
+        
         db["users"][user_id]["bets"].append({
             "match_id": match_id,
             "outcome": outcome,
@@ -345,7 +363,7 @@ def process_bet_amount(message, match_id, outcome, team_name):
         })
         save_db(db)
         
-        bot.send_message(message.chat.id, f"✅ Ставка **{amount} 🪙** на **{team_name}** принята!", parse_mode='Markdown')
+        bot.send_message(message.chat.id, f"✅ Ставка **{amount} 🪙** на **{team_name}** принята!\n💰 Возможный выигрыш: **{win_amount} 🪙**", parse_mode='Markdown')
         
     except ValueError:
         bot.reply_to(message, "❌ Введи число (например, 500).")
@@ -467,7 +485,7 @@ def finalize_match(match_id, winner_outcome, chat_id, auto=False):
 # ================= ЗАПУСК =================
 
 def run_bot():
-    download_db_from_channel()  # Качаем базу при старте
+    download_db_from_channel()
     print("Букмекерский бот запущен...")
     bot.polling(non_stop=True)
 

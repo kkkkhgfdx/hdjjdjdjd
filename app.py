@@ -19,11 +19,10 @@ bot = telebot.TeleBot(TOKEN)
 client = DataSportsAPI(api_key=DATASPORTS_KEY)
 DB_FILE = 'betting.json'
 
-app = Flask(__name__)
-
-# Память для отслеживания, кто вызвал /matches (чтобы другие не лезли)
-# Хранит: {chat_id: {"user_id": user_id, "message_id": message_id}}
+# Память для отслеживания, кто вызвал /matches
 active_match_menus = {}
+
+app = Flask(__name__)
 
 @app.route('/')
 def home():
@@ -177,7 +176,7 @@ def create_match_from_api(call):
         away = data["away"]["name"]
         
         msg = bot.send_message(call.message.chat.id, 
-            f"Матч: **{home} vs {away}**\n\nВведи кэфы (например: `1.8 2.0`):", 
+            f"Матч: **{home} vs {away}**\n\nВведи 3 кэфа через пробел: Победа1 Ничья Победа2\nПример: `1.5 3.0 3.2`", 
             parse_mode='Markdown')
         
         bot.register_next_step_handler(msg, lambda m: process_coeffs(m, fixture_id, home, away))
@@ -188,10 +187,10 @@ def create_match_from_api(call):
 def process_coeffs(message, fixture_id, home, away):
     try:
         args = message.text.split()
-        if len(args) < 2:
-            return bot.reply_to(message, "❌ Нужно два кэфа. Пример: `1.8 2.0`", parse_mode='Markdown')
+        if len(args) < 3:
+            return bot.reply_to(message, "❌ Нужно ТРИ кэфа. Пример: `1.5 3.0 3.2`", parse_mode='Markdown')
         
-        k1, k2 = float(args[0]), float(args[1])
+        k1, kx, k2 = float(args[0]), float(args[1]), float(args[2])
         
         db = load_db()
         m_id = str(db["next_match_id"])
@@ -199,21 +198,21 @@ def process_coeffs(message, fixture_id, home, away):
         
         db["matches"][m_id] = {
             "team1": home, "team2": away,
-            "k1": k1, "k2": k2,
+            "k1": k1, "kx": kx, "k2": k2,
             "pool": 0, "status": "open",
             "api_fixture_id": fixture_id,
         }
         save_db(db)
         
         bot.send_message(message.chat.id, 
-            f"✅ Матч создан!\nID: `{m_id}`\n{home} vs {away}\nКэфы: {k1} / {k2}\n\n"
+            f"✅ Матч создан!\nID: `{m_id}`\n{home} vs {away}\nКэфы: {k1} (П1) / {kx} (X) / {k2} (П2)\n\n"
             f"Игроки могут ставить через /matches.", 
             parse_mode='Markdown')
         
         threading.Thread(target=monitor_match, args=(m_id, fixture_id, message.chat.id), daemon=True).start()
         
     except ValueError:
-        bot.reply_to(message, "❌ Введи числа через пробел (например 1.8 2.0).")
+        bot.reply_to(message, "❌ Введи три числа через пробел (например 1.5 3.0 3.2).")
 
 def monitor_match(match_id, api_fixture_id, chat_id):
     while True:
@@ -242,7 +241,7 @@ def monitor_match(match_id, api_fixture_id, chat_id):
         
         time.sleep(1800)
 
-# ================= СТАВКИ (ЗАЩИТА ОТ ДРУГИХ ИГРОКОВ) =================
+# ================= СТАВКИ (ИНЛАЙН) =================
 
 @bot.message_handler(commands=['matches'])
 def list_matches_for_bets(message):
@@ -252,7 +251,6 @@ def list_matches_for_bets(message):
     if not active_matches:
         return bot.reply_to(message, "Сейчас нет активных матчей.")
     
-    # Запоминаем, кто вызвал меню в этом чате
     active_match_menus[message.chat.id] = message.from_user.id
     
     markup = types.InlineKeyboardMarkup(row_width=1)
@@ -264,10 +262,9 @@ def list_matches_for_bets(message):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('view_'))
 def view_match(call):
-    # ПРОВЕРКА: если этот пользователь не вызывал меню в этом чате — отказ
     owner_id = active_match_menus.get(call.message.chat.id)
     if owner_id and call.from_user.id != owner_id:
-        return bot.answer_callback_query(call.id, "❌ Это меню не для тебя. Напиши /matches, чтобы сделать свою ставку.", show_alert=True)
+        return bot.answer_callback_query(call.id, "❌ Это меню не для тебя. Напиши /matches.", show_alert=True)
     
     match_id = call.data.split('_')[1]
     db = load_db()
@@ -282,23 +279,23 @@ def view_match(call):
     text = (
         f"🏆 **Информация о матче**\n\n"
         f"⚔️ {match['team1']} vs {match['team2']}\n"
-        f"📈 Коэфф: {match['team1']} — **{match['k1']}** | {match['team2']} — **{match['k2']}**\n"
+        f"📈 Коэфф: {match['team1']} — **{match['k1']}** | Ничья — **{match['kx']}** | {match['team2']} — **{match['k2']}**\n"
         f"💰 Банк: {match['pool']} 🪙\n\n"
-        f"Выбери команду:"
+        f"Выбери исход:"
     )
     
     markup = types.InlineKeyboardMarkup(row_width=1)
-    btn1 = types.InlineKeyboardButton(f"Поставить на {match['team1']} ({match['k1']})", callback_data=f"select_{match_id}_1")
-    btn2 = types.InlineKeyboardButton(f"Поставить на {match['team2']} ({match['k2']})", callback_data=f"select_{match_id}_2")
+    btn1 = types.InlineKeyboardButton(f"{match['team1']} ({match['k1']})", callback_data=f"select_{match_id}_1")
+    btnx = types.InlineKeyboardButton(f"Ничья ({match['kx']})", callback_data=f"select_{match_id}_X")
+    btn2 = types.InlineKeyboardButton(f"{match['team2']} ({match['k2']})", callback_data=f"select_{match_id}_2")
     btn_back = types.InlineKeyboardButton("⬅️ Назад к матчам", callback_data="back_to_matches")
-    markup.add(btn1, btn2, btn_back)
+    markup.add(btn1, btnx, btn2, btn_back)
     
     bot.edit_message_text(text, chat_id=call.message.chat.id, message_id=call.message.message_id, reply_markup=markup, parse_mode='Markdown')
     bot.answer_callback_query(call.id)
 
 @bot.callback_query_handler(func=lambda call: call.data == "back_to_matches")
 def back_to_matches(call):
-    # Проверяем, что это тот же человек
     owner_id = active_match_menus.get(call.message.chat.id)
     if owner_id and call.from_user.id != owner_id:
         return bot.answer_callback_query(call.id, "❌ Это меню не для тебя.", show_alert=True)
@@ -319,7 +316,6 @@ def back_to_matches(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('select_'))
 def select_team(call):
-    # ПРОВЕРКА
     owner_id = active_match_menus.get(call.message.chat.id)
     if owner_id and call.from_user.id != owner_id:
         return bot.answer_callback_query(call.id, "❌ Это меню не для тебя.", show_alert=True)
@@ -334,8 +330,16 @@ def select_team(call):
     if match["status"] != "open":
         return bot.answer_callback_query(call.id, "❌ Прием закрыт.")
     
-    team_name = match["team1"] if outcome == "1" else match["team2"]
-    coeff = match["k1"] if outcome == "1" else match["k2"]
+    if outcome == "1":
+        team_name = match["team1"]
+        coeff = match["k1"]
+    elif outcome == "2":
+        team_name = match["team2"]
+        coeff = match["k2"]
+    else:
+        team_name = "Ничья"
+        coeff = match["kx"]
+        
     user_id = str(call.from_user.id)
     
     if user_id not in db["users"]:
@@ -359,8 +363,9 @@ def process_bet_amount(message, match_id, outcome, team_name, coeff):
     
     try:
         amount = int(message.text)
+        # ЗАЩИТА ОТ БАГА (Отрицательные и нулевые ставки)
         if amount <= 0:
-            return bot.reply_to(message, "❌ Сумма > 0.")
+            return bot.reply_to(message, "❌ Сумма должна быть больше нуля.")
         
         user_id = str(message.from_user.id)
         db = load_db()
@@ -387,13 +392,10 @@ def process_bet_amount(message, match_id, outcome, team_name, coeff):
         
         bot.send_message(message.chat.id, f"✅ Ставка **{amount} 🪙** на **{team_name}** принята!\n💰 Возможный выигрыш: **{win_amount} 🪙**", parse_mode='Markdown')
         
-        # Очищаем меню (чтобы другие не мешали)
         active_match_menus.pop(message.chat.id, None)
         
     except ValueError:
-        bot.reply_to(message, "❌ Введи число (например, 500).")
-
-# ================= МОИ СТАВКИ =================
+        bot.reply_to(message, "❌ Введи целое число (например, 500).")
 
 @bot.message_handler(commands=['mybets'])
 def my_bets(message):
@@ -480,10 +482,47 @@ def give_money(message):
         bot.reply_to(message, f"✅ Начислено **{amount} 🪙**.")
     except: bot.reply_to(message, "❌ Формат: `/give 123456789 5000`")
 
+# НОВАЯ КОМАНДА: Просмотр профиля игрока (Только для админа)
+@bot.message_handler(commands=['profile'])
+def admin_profile(message):
+    if message.from_user.id != ADMIN_ID: 
+        return bot.reply_to(message, "⛔ Нет прав.")
+    
+    try:
+        args = message.text.split()
+        if len(args) < 2:
+            return bot.reply_to(message, "❌ Формат: `/profile ID_игрока`", parse_mode='Markdown')
+        
+        target_id = args[1]
+        db = load_db()
+        
+        if target_id not in db["users"]:
+            return bot.reply_to(message, "❌ Игрок не найден.")
+            
+        user = db["users"][target_id]
+        bets_text = ""
+        for bet in user["bets"]:
+            bets_text += f"• Матч {bet['match_id']} | {bet['team']} | {bet['amount']} 🪙\n"
+        if not bets_text:
+            bets_text = "Нет активных ставок"
+            
+        text = (
+            f"👤 **Профиль игрока**\n\n"
+            f"Имя: {user['name']}\n"
+            f"ID: `{target_id}`\n"
+            f"Баланс: **{user['balance']} 🪙**\n\n"
+            f"🎯 **Активные ставки:**\n{bets_text}"
+        )
+        bot.reply_to(message, text, parse_mode='Markdown')
+        
+    except Exception as e:
+        bot.reply_to(message, f"❌ Ошибка: {e}")
+
 @bot.message_handler(commands=['deletematch'])
 def delete_match(message):
     if message.from_user.id != ADMIN_ID: return bot.reply_to(message, "⛔ Нет прав.")
     try:
+            try:
         args = message.text.split()
         if len(args) < 2: return bot.reply_to(message, "❌ Пример: `/deletematch 1`", parse_mode='Markdown')
         
@@ -523,20 +562,13 @@ def finalize_match(match_id, winner_outcome, chat_id, auto=False):
     
     match["status"] = "finished"
     
+    # Если НИЧЬЯ (X), обрабатываем ставки на ничью, остальные проигрывают
     if winner_outcome == "X":
-        for user_id, user_data in db["users"].items():
-            user_bets = [b for b in user_data["bets"] if b["match_id"] == match_id]
-            for bet in user_bets:
-                user_data["balance"] += bet["amount"]
-            user_data["bets"] = [b for b in user_data["bets"] if b["match_id"] != match_id]
-        
-        save_db(db)
-        text = f"🏁 **МАТЧ ЗАВЕРШЕН (НИЧЬЯ)**\n⚔️ {match['team1']} vs {match['team2']}\n\n💸 Все ставки возвращены на баланс."
-        bot.send_message(chat_id, text, parse_mode='Markdown')
-        return
-
-    win_coeff = match["k1"] if winner_outcome == '1' else match["k2"]
-    win_team = match["team1"] if winner_outcome == '1' else match["team2"]
+        win_coeff = match["kx"]
+        win_team = "Ничья"
+    else:
+        win_coeff = match["k1"] if winner_outcome == '1' else match["k2"]
+        win_team = match["team1"] if winner_outcome == '1' else match["team2"]
     
     payout_total = 0
     winners_count = 0
@@ -554,16 +586,16 @@ def finalize_match(match_id, winner_outcome, chat_id, auto=False):
                     winners_count += 1
             try:
                 if user_win_amount > 0:
-                    notify_text = f"🎉 **Твоя ставка сыграла!**\nМатч: {match['team1']} vs {match['team2']}\nВыигрыш: **{user_win_amount} 🪙**"
+                    notify_text = f"🎉 **Твоя ставка сыграла!**\nМатч: {match['team1']} vs {match['team2']}\nИсход: {win_team}\nВыигрыш: **{user_win_amount} 🪙**"
                 else:
-                    notify_text = f"😢 **Твоя ставка проиграла.**\nМатч: {match['team1']} vs {match['team2']}"
+                    notify_text = f"😢 **Твоя ставка проиграла.**\nМатч: {match['team1']} vs {match['team2']}\nИсход: {win_team}"
                 bot.send_message(int(user_id), notify_text, parse_mode='Markdown')
             except: pass
             user_data["bets"] = [b for b in user_data["bets"] if b["match_id"] != match_id]
     
     save_db(db)
     prefix = "🤖 **АВТО-ЗАВЕРШЕНИЕ!**\n" if auto else "🏁 **МАТЧ ЗАВЕРШЕН!**\n"
-    text = f"{prefix}\n⚔️ {match['team1']} vs {match['team2']}\n🏆 Победитель: **{win_team}**\n\n💰 Выплачено: {payout_total} 🪙\n🎉 Победителей: {winners_count}"
+    text = f"{prefix}\n⚔️ {match['team1']} vs {match['team2']}\n🏆 Исход: **{win_team}**\n\n💰 Выплачено: {payout_total} 🪙\n🎉 Победителей: {winners_count}"
     bot.send_message(chat_id, text, parse_mode='Markdown')
 
 # ================= ЗАПУСК =================

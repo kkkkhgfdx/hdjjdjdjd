@@ -276,17 +276,20 @@ def view_match(call):
     if match["status"] != "open":
         return bot.answer_callback_query(call.id, "❌ Прием закрыт.")
     
+    # ЗАЩИТА ОТ БАГА 'kx' (для старых матчей)
+    kx_val = match.get('kx', '—')
+    
     text = (
         f"🏆 **Информация о матче**\n\n"
         f"⚔️ {match['team1']} vs {match['team2']}\n"
-        f"📈 Коэфф: {match['team1']} — **{match['k1']}** | Ничья — **{match['kx']}** | {match['team2']} — **{match['k2']}**\n"
+        f"📈 Коэфф: {match['team1']} — **{match['k1']}** | Ничья — **{kx_val}** | {match['team2']} — **{match['k2']}**\n"
         f"💰 Банк: {match['pool']} 🪙\n\n"
         f"Выбери исход:"
     )
     
     markup = types.InlineKeyboardMarkup(row_width=1)
     btn1 = types.InlineKeyboardButton(f"{match['team1']} ({match['k1']})", callback_data=f"select_{match_id}_1")
-    btnx = types.InlineKeyboardButton(f"Ничья ({match['kx']})", callback_data=f"select_{match_id}_X")
+    btnx = types.InlineKeyboardButton(f"Ничья ({kx_val})", callback_data=f"select_{match_id}_X")
     btn2 = types.InlineKeyboardButton(f"{match['team2']} ({match['k2']})", callback_data=f"select_{match_id}_2")
     btn_back = types.InlineKeyboardButton("⬅️ Назад к матчам", callback_data="back_to_matches")
     markup.add(btn1, btnx, btn2, btn_back)
@@ -338,7 +341,8 @@ def select_team(call):
         coeff = match["k2"]
     else:
         team_name = "Ничья"
-        coeff = match["kx"]
+        # Защита от бага 'kx' для старых матчей
+        coeff = match.get('kx', 3.0) 
         
     user_id = str(call.from_user.id)
     
@@ -363,12 +367,16 @@ def process_bet_amount(message, match_id, outcome, team_name, coeff):
     
     try:
         amount = int(message.text)
-        # ЗАЩИТА ОТ БАГА (Отрицательные и нулевые ставки)
         if amount <= 0:
             return bot.reply_to(message, "❌ Сумма должна быть больше нуля.")
         
         user_id = str(message.from_user.id)
         db = load_db()
+        
+        # ЗАЩИТА ОТ БАГА: если юзера нет, создаем
+        if user_id not in db["users"]:
+            db["users"][user_id] = {"name": message.from_user.first_name, "balance": 1000, "bets": []}
+            save_db(db)
         
         if db["users"][user_id]["balance"] < amount:
             return bot.reply_to(message, "❌ Недостаточно средств.")
@@ -563,7 +571,7 @@ def finalize_match(match_id, winner_outcome, chat_id, auto=False):
     
     # Если НИЧЬЯ (X), обрабатываем ставки на ничью, остальные проигрывают
     if winner_outcome == "X":
-        win_coeff = match["kx"]
+        win_coeff = match.get("kx", 3.0)
         win_team = "Ничья"
     else:
         win_coeff = match["k1"] if winner_outcome == '1' else match["k2"]
@@ -609,4 +617,3 @@ if __name__ == '__main__':
     t.start()
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
-        

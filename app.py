@@ -214,28 +214,25 @@ def monitor_match(match_id, api_fixture_id, chat_id):
 
 @bot.message_handler(commands=['finishmatch'])
 def finish_match_manual(message):
-    # Проверка на админа
     if message.from_user.id != ADMIN_ID: 
         return bot.reply_to(message, "⛔ Нет прав.")
     
-    # Разбиваем текст на части
-    parts = message.text.split()
+    text = message.text.replace('/finishmatch', '').strip()
+    parts = text.split()
     
-    # Если ввели только /finishmatch без цифр
-    if len(parts) < 3:
-        return bot.reply_to(message, "❌ Введи ID и исход. Пример: `/finishmatch 1 2` (где 1 - ID матча, 2 - победа второй команды)", parse_mode='Markdown')
+    if len(parts) < 2:
+        return bot.reply_to(message, "❌ Напиши через пробел: ID матча и исход. Пример: `1 2`", parse_mode='Markdown')
     
-    match_id = parts[1]
-    winner = parts[2].upper()
+    match_id = parts[0]
+    winner = parts[1].upper()
     
     if winner not in ['1', '2', 'X']:
         return bot.reply_to(message, "❌ Исход должен быть 1, 2 или X.")
         
     db = load_db()
     if match_id not in db["matches"]:
-        return bot.reply_to(message, f"❌ Матч с ID {match_id} не найден в базе.")
+        return bot.reply_to(message, f"❌ Матч с ID {match_id} не найден. Проверь ID в /matches.")
         
-    # Вызываем функцию расчета
     finalize_match(match_id, winner, message.chat.id, auto=False)
 # ================= СТАВКИ =================
 

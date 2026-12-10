@@ -259,8 +259,7 @@ def view_match(call):
     if not match or match["status"] != "open": return bot.answer_callback_query(call.id, "❌ Матч закрыт.")
     
     kx_val = match.get('kx', '—')
-    text = f"🏆 **Матч**\n\n⚔️ {match['team1']} vs {match['team2']}\n📈 {match['k1']} | X: {kx_val} | {match['k2']}\n💰 Банк: {match['pool']} 🪙\n\nВыбери исход:"
-    
+    text = f"🏆 **Матч ID: {match_id}**\n\n⚔️ {match['team1']} vs {match['team2']}\n..."
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(types.InlineKeyboardButton(f"{match['team1']} ({match['k1']})", callback_data=f"select_{match_id}_1"))
     markup.add(types.InlineKeyboardButton(f"Ничья ({kx_val})", callback_data=f"select_{match_id}_X"))

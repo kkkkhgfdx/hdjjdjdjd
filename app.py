@@ -24,7 +24,7 @@ app = Flask(__name__)
 
 @app.route('/')
 def home():
-return "Букмекерский бот работает!"
+    return "Букмекерский бот работает!"
 
 TEAM_TRANSLATIONS = {
     "Arsenal": "Арсенал", "Aston Villa": "Астон Вилла", "Bournemouth": "Борнмут",

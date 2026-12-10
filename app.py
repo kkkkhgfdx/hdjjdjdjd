@@ -24,7 +24,57 @@ app = Flask(__name__)
 
 @app.route('/')
 def home():
-    return "Букмекерский бот работает!"
+return "Букмекерский бот работает!"
+
+TEAM_TRANSLATIONS = {
+    "Arsenal": "Арсенал", "Aston Villa": "Астон Вилла", "Bournemouth": "Борнмут",
+    "Brentford": "Брентфорд", "Brighton": "Брайтон", "Chelsea": "Челси",
+    "Crystal Palace": "Кристал Пэлас", "Everton": "Эвертон", "Fulham": "Фулхэм",
+    "Ipswich": "Ипсвич", "Leicester": "Лестер", "Liverpool": "Ливерпуль",
+    "Manchester City": "Манчестер Сити", "Manchester United": "Манчестер Юнайтед",
+    "Newcastle": "Ньюкасл", "Nottingham Forest": "Ноттингем Форест",
+    "Southampton": "Саутгемптон", "Tottenham": "Тоттенхэм", "West Ham": "Вест Хэм",
+    "Wolves": "Вулверхэмптон",
+    "Alaves": "Алавес", "Athletic Club": "Атлетик Бильбао", "Atletico Madrid": "Атлетико Мадрид",
+    "Barcelona": "Барселона", "Celta Vigo": "Сельта", "Espanyol": "Эспаньол",
+    "Getafe": "Хетафе", "Girona": "Жирона", "Las Palmas": "Лас-Пальмас",
+    "Leganes": "Леганес", "Mallorca": "Мальорка", "Osasuna": "Осасуна",
+    "Rayo Vallecano": "Райо Вальекано", "Real Betis": "Реал Бетис", "Real Madrid": "Реал Мадрид",
+    "Real Sociedad": "Реал Сосьедад", "Sevilla": "Севилья", "Valencia": "Валенсия",
+    "Valladolid": "Вальядолид", "Villarreal": "Вильярреал",
+    "Atalanta": "Аталанта", "Bologna": "Болонья", "Cagliari": "Кальяри",
+    "Como": "Комо", "Empoli": "Эмполи", "Fiorentina": "Фиорентина",
+    "Genoa": "Дженоа", "Hellas Verona": "Верона", "Inter": "Интер",
+    "Juventus": "Ювентус", "Lazio": "Лацио", "Lecce": "Лечче",
+    "AC Milan": "Милан", "Monza": "Монца", "Napoli": "Наполи",
+    "Parma": "Парма", "Roma": "Рома", "Torino": "Торино", "Udinese": "Удинезе",
+    "Augsburg": "Аугсбург", "Bayer Leverkusen": "Байер", "Bayern Munich": "Бавария",
+    "Bochum": "Бохум", "Borussia Dortmund": "Боруссия Дортмунд", "Borussia M'gladbach": "Боруссия Мёнхенгладбах",
+    "Eintracht Frankfurt": "Айнтрахт", "Freiburg": "Фрайбург", "Heidenheim": "Хайденхайм",
+    "Hoffenheim": "Хоффенхайм", "Holstein Kiel": "Хольштайн Киль", "Mainz": "Майнц",
+    "RB Leipzig": "РБ Лейпциг", "St. Pauli": "Санкт-Паули", "Stuttgart": "Штутгарт",
+    "Union Berlin": "Унион Берлин", "Werder Bremen": "Вердер", "Wolfsburg": "Вольфсбург",
+    "Lens": "Ланс", "Lille": "Лилль", "Marseille": "Марсель",
+    "Lyon": "Лион", "Monaco": "Монако", "Nice": "Ницца",
+    "PSG": "ПСЖ", "Paris Saint-Germain": "ПСЖ", "Rennes": "Ренн",
+    "Toulouse": "Тулуза", "Strasbourg": "Страсбург", "Nantes": "Нант",
+    "Zenit": "Зенит", "Spartak Moscow": "Спартак", "CSKA Moscow": "ЦСКА",
+    "Lokomotiv Moscow": "Локомотив", "Krasnodar": "Краснодар", "Rostov": "Ростов",
+    "Dinamo Moscow": "Динамо Москва", "Rubin Kazan": "Рубин",
+    "Porto": "Порту", "Benfica": "Бенфика", "Sporting CP": "Спортинг",
+    "Ajax": "Аякс", "PSV": "ПСВ", "Feyenoord": "Фейеноорд",
+    "Celtic": "Селтик", "Rangers": "Рейнджерс", "Galatasaray": "Галатасарай",
+    "Fenerbahce": "Фенербахче", "Besiktas": "Бешикташ", "Shakhtar Donetsk": "Шахтер",
+    "Dinamo Zagreb": "Динамо Загреб", "Red Star Belgrade": "Црвена Звезда",
+    "Olympiacos": "Олимпиакос", "Panathinaikos": "Панатинаикос",
+    "Jagiellonia Białystok": "Ягеллония", "Hapoel Be'er Sheva": "Хапоэль Беэр-Шева",
+    "AZ Alkmaar": "АЗ Алкмар", "SK Sturm Graz": "Штурм", "Viktoria Plzen": "Виктория Пльзень",
+    "FC Copenhagen": "Копенгаген", "Molde": "Мольде", "Bodo/Glimt": "Будё-Глимт"
+}
+
+def translate_team(name):
+    clean_name = name.strip()
+    return TEAM_TRANSLATIONS.get(clean_name, clean_name)
 
 # ================= АВТОСОХРАНЕНИЕ =================
 def download_db_from_channel():
@@ -145,7 +195,8 @@ def create_match_from_api(call):
     fixture_id = call.data.split('_')[1]
     try:
         fixture = client.fixtures.get(fixture_id)
-        home, away = fixture["data"]["home"]["name"], fixture["data"]["away"]["name"]
+home = translate_team(fixture["data"]["home"]["name"])
+away = translate_team(fixture["data"]["away"]["name"])
         msg = bot.send_message(call.message.chat.id, f"Матч: **{home} vs {away}**\n\nВведи через пробел: Кэф1 КэфX Кэф2\nПример: `1.5 3.0 3.2`", parse_mode='Markdown')
         bot.register_next_step_handler(msg, lambda m: process_coeffs(m, fixture_id, home, away))
         bot.answer_callback_query(call.id)

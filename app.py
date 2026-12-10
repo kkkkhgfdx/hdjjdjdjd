@@ -195,8 +195,8 @@ def create_match_from_api(call):
     fixture_id = call.data.split('_')[1]
     try:
         fixture = client.fixtures.get(fixture_id)
-home = translate_team(fixture["data"]["home"]["name"])
-away = translate_team(fixture["data"]["away"]["name"])
+        home = translate_team(fixture["data"]["home"]["name"])
+        away = translate_team(fixture["data"]["away"]["name"])
         msg = bot.send_message(call.message.chat.id, f"Матч: **{home} vs {away}**\n\nВведи через пробел: Кэф1 КэфX Кэф2\nПример: `1.5 3.0 3.2`", parse_mode='Markdown')
         bot.register_next_step_handler(msg, lambda m: process_coeffs(m, fixture_id, home, away))
         bot.answer_callback_query(call.id)

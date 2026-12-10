@@ -217,21 +217,22 @@ def finish_match_manual(message):
     if message.from_user.id != ADMIN_ID: 
         return bot.reply_to(message, "⛔ Нет прав.")
     
-    text = message.text.replace('/finishmatch', '').strip()
-    parts = text.split()
+    # Берем текст сообщения и разбиваем по пробелам
+    parts = message.text.split()
     
-    if len(parts) < 2:
-        return bot.reply_to(message, "❌ Напиши через пробел: ID матча и исход. Пример: `1 2`", parse_mode='Markdown')
+    # Если ввели просто /finishmatch
+    if len(parts) < 3:
+        return bot.reply_to(message, "❌ Пиши так: /finishmatch 1 2 (где 1 - ID, 2 - кто выиграл)")
     
-    match_id = parts[0]
-    winner = parts[1].upper()
+    match_id = parts[1]
+    winner = parts[2].upper()
     
     if winner not in ['1', '2', 'X']:
-        return bot.reply_to(message, "❌ Исход должен быть 1, 2 или X.")
+        return bot.reply_to(message, "❌ Исход: 1, 2 или X.")
         
     db = load_db()
     if match_id not in db["matches"]:
-        return bot.reply_to(message, f"❌ Матч с ID {match_id} не найден. Проверь ID в /matches.")
+        return bot.reply_to(message, f"❌ Матч {match_id} не найден.")
         
     finalize_match(match_id, winner, message.chat.id, auto=False)
 # ================= СТАВКИ =================
@@ -241,7 +242,6 @@ def list_matches_for_bets(message):
     db = load_db()
     active = {k: v for k, v in db["matches"].items() if v["status"] == "open"}
     if not active: return bot.reply_to(message, "Нет активных матчей.")
-    
     active_match_menus[message.chat.id] = message.from_user.id
     markup = types.InlineKeyboardMarkup(row_width=1)
     for m_id, m_data in active.items():

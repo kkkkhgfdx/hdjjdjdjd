@@ -27,50 +27,96 @@ def home():
     return "Букмекерский бот работает!"
 
 TEAM_TRANSLATIONS = {
+    # ================= АПЛ =================
     "Arsenal": "Арсенал", "Aston Villa": "Астон Вилла", "Bournemouth": "Борнмут",
-    "Brentford": "Брентфорд", "Brighton": "Брайтон", "Chelsea": "Челси",
-    "Crystal Palace": "Кристал Пэлас", "Everton": "Эвертон", "Fulham": "Фулхэм",
-    "Ipswich": "Ипсвич", "Leicester": "Лестер", "Liverpool": "Ливерпуль",
-    "Manchester City": "Манчестер Сити", "Manchester United": "Манчестер Юнайтед",
-    "Newcastle": "Ньюкасл", "Nottingham Forest": "Ноттингем Форест",
-    "Southampton": "Саутгемптон", "Tottenham": "Тоттенхэм", "West Ham": "Вест Хэм",
-    "Wolves": "Вулверхэмптон",
-    "Alaves": "Алавес", "Athletic Club": "Атлетик Бильбао", "Atletico Madrid": "Атлетико Мадрид",
-    "Barcelona": "Барселона", "Celta Vigo": "Сельта", "Espanyol": "Эспаньол",
-    "Getafe": "Хетафе", "Girona": "Жирона", "Las Palmas": "Лас-Пальмас",
-    "Leganes": "Леганес", "Mallorca": "Мальорка", "Osasuna": "Осасуна",
-    "Rayo Vallecano": "Райо Вальекано", "Real Betis": "Реал Бетис", "Real Madrid": "Реал Мадрид",
-    "Real Sociedad": "Реал Сосьедад", "Sevilla": "Севилья", "Valencia": "Валенсия",
-    "Valladolid": "Вальядолид", "Villarreal": "Вильярреал",
-    "Atalanta": "Аталанта", "Bologna": "Болонья", "Cagliari": "Кальяри",
-    "Como": "Комо", "Empoli": "Эмполи", "Fiorentina": "Фиорентина",
-    "Genoa": "Дженоа", "Hellas Verona": "Верона", "Inter": "Интер",
-    "Juventus": "Ювентус", "Lazio": "Лацио", "Lecce": "Лечче",
+    "Brentford": "Брентфорд", "Brighton & Hove Albion": "Брайтон", "Wolverhampton Wanderers": "Вулверхэмптон",
+    "Ipswich Town": "Ипсвич", "Coventry City": "Ковентри", "Crystal Palace": "Кристал Пэлас",
+    "Liverpool": "Ливерпуль", "Leeds United": "Лидс", "Manchester City": "Манчестер Сити",
+    "Manchester United": "Манчестер Юнайтед", "Nottingham Forest": "Ноттингем Форест", "Newcastle United": "Ньюкасл",
+    "Sunderland": "Сандерленд", "Tottenham Hotspur": "Тоттенхэм", "Fulham": "Фулхэм",
+    "Hull City": "Халл Сити", "Chelsea": "Челси",
+
+    # ================= Ла Лига =================
+    "Athletic Club": "Атлетик Бильбао", "Atlético Madrid": "Атлетико Мадрид", "FC Barcelona": "Барселона",
+    "Valencia CF": "Валенсия", "Villarreal CF": "Вильярреал", "Deportivo Alavés": "Алавес",
+    "Deportivo A Coruña": "Депортиво", "Levante UD": "Леванте", "Málaga CF": "Малага",
+    "CA Osasuna": "Осасуна", "Rayo Vallecano": "Райо Вальекано", "Racing Santander": "Расинг",
+    "Real Betis": "Реал Бетис", "Real Madrid": "Реал Мадрид", "Real Sociedad": "Реал Сосьедад",
+    "Sevilla FC": "Севилья", "Celta Vigo": "Сельта", "Getafe CF": "Хетафе",
+    "Elche CF": "Эльче", "RCD Espanyol": "Эспаньол",
+
+    # ================= Серия А =================
+    "Atalanta": "Аталанта", "Bologna": "Болонья", "Venezia": "Венеция",
+    "Genoa": "Дженоа", "Inter Milan": "Интер", "Cagliari": "Кальяри",
+    "Como 1907": "Комо", "Lazio": "Лацио", "Lecce": "Лечче",
     "AC Milan": "Милан", "Monza": "Монца", "Napoli": "Наполи",
-    "Parma": "Парма", "Roma": "Рома", "Torino": "Торино", "Udinese": "Удинезе",
-    "Augsburg": "Аугсбург", "Bayer Leverkusen": "Байер", "Bayern Munich": "Бавария",
-    "Bochum": "Бохум", "Borussia Dortmund": "Боруссия Дортмунд", "Borussia M'gladbach": "Боруссия Мёнхенгладбах",
-    "Eintracht Frankfurt": "Айнтрахт", "Freiburg": "Фрайбург", "Heidenheim": "Хайденхайм",
-    "Hoffenheim": "Хоффенхайм", "Holstein Kiel": "Хольштайн Киль", "Mainz": "Майнц",
-    "RB Leipzig": "РБ Лейпциг", "St. Pauli": "Санкт-Паули", "Stuttgart": "Штутгарт",
-    "Union Berlin": "Унион Берлин", "Werder Bremen": "Вердер", "Wolfsburg": "Вольфсбург",
-    "Lens": "Ланс", "Lille": "Лилль", "Marseille": "Марсель",
-    "Lyon": "Лион", "Monaco": "Монако", "Nice": "Ницца",
-    "PSG": "ПСЖ", "Paris Saint-Germain": "ПСЖ", "Rennes": "Ренн",
-    "Toulouse": "Тулуза", "Strasbourg": "Страсбург", "Nantes": "Нант",
-    "Zenit": "Зенит", "Spartak Moscow": "Спартак", "CSKA Moscow": "ЦСКА",
-    "Lokomotiv Moscow": "Локомотив", "Krasnodar": "Краснодар", "Rostov": "Ростов",
-    "Dinamo Moscow": "Динамо Москва", "Rubin Kazan": "Рубин",
-    "Porto": "Порту", "Benfica": "Бенфика", "Sporting CP": "Спортинг",
-    "Ajax": "Аякс", "PSV": "ПСВ", "Feyenoord": "Фейеноорд",
-    "Celtic": "Селтик", "Rangers": "Рейнджерс", "Galatasaray": "Галатасарай",
-    "Fenerbahce": "Фенербахче", "Besiktas": "Бешикташ", "Shakhtar Donetsk": "Шахтер",
-    "Dinamo Zagreb": "Динамо Загреб", "Red Star Belgrade": "Црвена Звезда",
-    "Olympiacos": "Олимпиакос", "Panathinaikos": "Панатинаикос",
-    "Jagiellonia Białystok": "Ягеллония", "Hapoel Be'er Sheva": "Хапоэль Беэр-Шева",
-    "AZ Alkmaar": "АЗ Алкмар", "SK Sturm Graz": "Штурм", "Viktoria Plzen": "Виктория Пльзень",
-    "FC Copenhagen": "Копенгаген", "Molde": "Мольде", "Bodo/Glimt": "Будё-Глимт"
+    "Parma": "Парма", "AS Roma": "Рома", "Sassuolo": "Сассуоло",
+    "Torino": "Торино", "Udinese": "Удинезе", "Fiorentina": "Фиорентина",
+    "Frosinone": "Фрозиноне", "Juventus": "Ювентус",
+
+    # ================= Бундеслига =================
+    "FC Augsburg": "Аугсбург", "Bayern München": "Бавария", "Bayer Leverkusen": "Байер 04",
+    "Borussia Dortmund": "Боруссия Дортмунд", "Borussia Mönchengladbach": "Боруссия Мёнхенгладбах", "Werder Bremen": "Вердер",
+    "Hamburger SV": "Гамбург", "1. FC Köln": "Кёльн", "Mainz 05": "Майнц 05",
+    "SC Paderborn": "Падерборн", "RB Leipzig": "РБ Лейпциг", "Union Berlin": "Унион Берлин",
+    "SC Freiburg": "Фрайбург", "TSG Hoffenheim": "Хоффенхайм", "Schalke 04": "Шальке 04",
+    "VfB Stuttgart": "Штутгарт", "SV Elversberg": "Эльферсберг", "Eintracht Frankfurt": "Айнтрахт Франкфурт",
+
+    # ================= Лига 1 =================
+    "Angers": "Анже", "Brest": "Брест", "Le Havre": "Гавр",
+    "Lens": "Ланс", "Le Mans": "Ле-Ман", "Lille": "Лилль",
+    "Lyon": "Лион", "Lorient": "Лорьян", "Marseille": "Марсель",
+    "Monaco": "Монако", "Nice": "Ницца", "Auxerre": "Осер",
+    "Paris FC": "Париж", "PSG": "ПСЖ", "Rennes": "Ренн",
+    "Strasbourg": "Страсбур", "Troyes": "Труа", "Toulouse": "Тулуза",
+
+    # ================= ЛЧ =================
+    "PSV": "ПСВ", "Feyenoord": "Фейеноорд", "Porto": "Порту",
+    "Sporting": "Спортинг", "Bodø/Glimt": "Будё-Глимт", "Viking": "Викинг",
+    "Galatasaray": "Галатасарай", "Fenerbahçe": "Фенербахче", "LASK": "ЛАСК",
+    "Sabah": "Сабах", "Club Brugge": "Брюгге", "AEK Athens": "АЕК Афины",
+    "ŠK Slovan Bratislava": "Слован Братислава", "Shakhtar Donetsk": "Шахтёр Донецк", "Slavia Prague": "Славия Прага",
+
+    # ================= ЛЕ =================
+    "Lech Poznan": "Лех (Познань)", "Jagiellonia Białystok": "Ягеллония",
+    "Benfica": "Бенфика", "Union Torrense": "Униан Торренсе", "FC Viktoria Plzeň": "Виктория Пльзень",
+    "Sparta Prague": "Спарта Прага", "FC Ararat-Armenia": "Арарат-Армения", "Levski Sofia": "Левски (София)",
+    "Ferencvaros": "Ференцварош", "Hapoel Be'er Sheva": "Хапоэль Беэр-Шева", "Omonia Nicosia": "Омония",
+    "Lillestrøm": "Лиллестрём", "NK Celje": "Целе", "Besiktas": "Бешикташ",
+    "GNK Dinamo Zagreb": "Динамо Загреб", "Celtic": "Селтик",
+    "Red Bull Salzburg": "Ред Булл Зальцбург", "SK Sturm Graz": "Штурм",
+    "RSC Anderlecht": "Андерлехт", "Union Saint-Gilloise": "Юнион СЖ",
+    "Olympiacos FC": "Олимпиакос", "OFI Crete": "ОФИ",
+    "AZ Alkmaar": "АЗ (Алкмар)", "NEC Nijmegen": "НЕК (Неймеген)",
+
+    # ================= Лига Конференций =================
+    "Brighton": "Брайтон", "Freiburg": "Фрайбург", "Getafe": "Хетафе",
+    "Atalanta": "Аталанта", "Monaco": "Монако", "FC Copenhagen": "Копенгаген",
+    "Midtjylland": "Мидтьюлланн", "Nordsjælland": "Норшелланн", "AGF": "Орхус",
+    "Gent": "Гент", "Sint-Truiden": "Сент-Трюйден", "CSKA Sofia": "ЦСКА София",
+    "Ajax": "Аякс", "Twente": "Твенте", "Lugano": "Лугано",
+    "Thun": "Тун", "Egnatia": "Эгнатия", "Inter Escaldes": "Интер Эскальдес",
+    "Borac Banja Luka": "Борац Баня-Лука", "Lincoln Red Imps": "Линкольн Ред Импс", "Panathinaikos": "Панатинаикос",
+    "Iberia 1999": "Иберия 1999", "Kairat": "Кайрат", "Pafos": "Пафос",
+    "Riga": "Рига", "Kauno Žalgiris": "Кауно Жальгирис", "Brann": "Бранн",
+    "Braga": "Брага", "Universitatea Craiova": "Университатя Крайова", "Red Star Belgrade": "Црвена Звезда",
+    "Trabzonspor": "Трабзонспор", "KuPS": "КуПС", "Hajduk Split": "Хайдук Сплит",
+    "Jablonec": "Яблонец", "Mjällby": "Мьельбю", "Hearts": "Харт оф Мидлотиан"
+
+    # ================= РПЛ =================
+"Zenit": "Зенит", "Spartak Moscow": "Спартак", "CSKA Moscow": "ЦСКА",
+"Lokomotiv Moscow": "Локомотив", "Krasnodar": "Краснодар", "Rostov": "Ростов",
+"Dinamo Moscow": "Динамо Москва", "Rubin Kazan": "Рубин", "Akhmat Grozny": "Ахмат",
+"Krylia Sovetov": "Крылья Советов", "Fakel Voronezh": "Факел", "Orenburg": "Оренбург",
+"Pari Nizhny Novgorod": "Пари НН", "Baltika": "Балтика", "Sochi": "Сочи",
+"Ural": "Урал", "Khimki": "Химки", "Dynamo Makhachkala": "Динамо Махачкала",
+"Akron": "Акрон"
 }
+
+def translate_team(name):
+    clean_name = name.strip()
+    return TEAM_TRANSLATIONS.get(clean_name, clean_name)
+
 
 def translate_team(name):
     clean_name = name.strip()

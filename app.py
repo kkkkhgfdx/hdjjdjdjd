@@ -214,13 +214,29 @@ def monitor_match(match_id, api_fixture_id, chat_id):
 
 @bot.message_handler(commands=['finishmatch'])
 def finish_match_manual(message):
-    if message.from_user.id != ADMIN_ID: return bot.reply_to(message, "⛔ Нет прав.")
-    try:
-        args = message.text.split()
-        if len(args) < 3: return bot.reply_to(message, "❌ Формат: `/finishmatch ID Исход` (1, 2 или X)", parse_mode='Markdown')
-        finalize_match(args[1], args[2].upper(), message.chat.id, auto=False)
-    except Exception as e: bot.reply_to(message, f"❌ Ошибка: {e}")
-
+    # Проверка на админа
+    if message.from_user.id != ADMIN_ID: 
+        return bot.reply_to(message, "⛔ Нет прав.")
+    
+    # Разбиваем текст на части
+    parts = message.text.split()
+    
+    # Если ввели только /finishmatch без цифр
+    if len(parts) < 3:
+        return bot.reply_to(message, "❌ Введи ID и исход. Пример: `/finishmatch 1 2` (где 1 - ID матча, 2 - победа второй команды)", parse_mode='Markdown')
+    
+    match_id = parts[1]
+    winner = parts[2].upper()
+    
+    if winner not in ['1', '2', 'X']:
+        return bot.reply_to(message, "❌ Исход должен быть 1, 2 или X.")
+        
+    db = load_db()
+    if match_id not in db["matches"]:
+        return bot.reply_to(message, f"❌ Матч с ID {match_id} не найден в базе.")
+        
+    # Вызываем функцию расчета
+    finalize_match(match_id, winner, message.chat.id, auto=False)
 # ================= СТАВКИ =================
 
 @bot.message_handler(commands=['matches'])

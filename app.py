@@ -111,6 +111,18 @@ TEAM_TRANSLATIONS = {
 "Pari Nizhny Novgorod": "Пари НН", "Baltika": "Балтика", "Sochi": "Сочи",
 "Ural": "Урал", "Khimki": "Химки", "Dynamo Makhachkala": "Динамо Махачкала",
 "Akron": "Акрон",
+
+    # Кубки и низшие лиги (добавь к остальным)
+"Udinese": "Удинезе", "Frosinone": "Фрозиноне",
+"Elche": "Эльче", "Sevilla": "Севилья",
+"AJ Auxerre": "Осер", "Toulouse": "Тулуза",
+"Hamburger SV": "Гамбург", "FC Schalke 04": "Шальке 04",
+"Académico Viseu FC": "Академику Визеу", "FC Arouca": "Ароука",
+"Çorum FK": "Чорум", "Amedspor": "Амедспор",
+"KRC Genk": "Генк", "Oud-Heverlee Leuven": "Ауд-Хеверле Лёвен",
+"Cruz Azul": "Крус Асуль", "CD Guadalajara": "Гвадалахара",
+"Bolton Wanderers": "Болтон", "Wrexham": "Рексем",
+"Almería": "Альмерия", "Albacete Balompié": "Альбасете",
 }
 
 def translate_team(name):

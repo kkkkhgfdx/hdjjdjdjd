@@ -101,7 +101,7 @@ TEAM_TRANSLATIONS = {
     "Riga": "Рига", "Kauno Žalgiris": "Кауно Жальгирис", "Brann": "Бранн",
     "Braga": "Брага", "Universitatea Craiova": "Университатя Крайова", "Red Star Belgrade": "Црвена Звезда",
     "Trabzonspor": "Трабзонспор", "KuPS": "КуПС", "Hajduk Split": "Хайдук Сплит",
-    "Jablonec": "Яблонец", "Mjällby": "Мьельбю", "Hearts": "Харт оф Мидлотиан"
+    "Jablonec": "Яблонец", "Mjällby": "Мьельбю", "Hearts": "Харт оф Мидлотиан",
 
     # ================= РПЛ =================
 "Zenit": "Зенит", "Spartak Moscow": "Спартак", "CSKA Moscow": "ЦСКА",

@@ -110,7 +110,7 @@ TEAM_TRANSLATIONS = {
 "Krylia Sovetov": "Крылья Советов", "Fakel Voronezh": "Факел", "Orenburg": "Оренбург",
 "Pari Nizhny Novgorod": "Пари НН", "Baltika": "Балтика", "Sochi": "Сочи",
 "Ural": "Урал", "Khimki": "Химки", "Dynamo Makhachkala": "Динамо Махачкала",
-"Akron": "Акрон"
+"Akron": "Акрон",
 }
 
 def translate_team(name):

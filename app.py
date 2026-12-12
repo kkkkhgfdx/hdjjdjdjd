@@ -230,22 +230,42 @@ def transfer_money(message):
 
 # ================= МАТЧИ (АДМИН) =================
 
+from sports_skills import football
+
 @bot.message_handler(commands=['today'])
 def today_matches(message):
     if message.from_user.id != ADMIN_ID: return bot.reply_to(message, "⛔ Нет прав.")
-    bot.reply_to(message, "⏳ Загружаю матчи на сегодня...")
+    bot.reply_to(message, "⏳ Загружаю матчи на сегодня (sports-skills)...")
+    
     try:
-        today = datetime.now().strftime("%Y-%m-%d")
-        response = client.fixtures.list(date=today, sport="football")
-        fixtures = response.get("data", [])
-        if not fixtures: return bot.send_message(message.chat.id, "Матчей не найдено.")
+        # Получаем матчи АПЛ (или другой лиги) на сегодня
+        # Можно попробовать premier-league или la-liga
+        data = football.get_scoreboard(competition_id="premier-league")
+        
+        events = data.get("data", {}).get("events", [])
+        
+        if not events:
+            return bot.send_message(message.chat.id, "Матчей на сегодня не найдено (АПЛ).")
         
         markup = types.InlineKeyboardMarkup(row_width=1)
-        for fixture in fixtures[:10]:
-            btn = types.InlineKeyboardButton(f"{fixture['home']['name']} vs {fixture['away']['name']}", callback_data=f"create_{fixture['id']}")
+        for event in events[:10]: # Берем первые 10 матчей
+            home = event.get("homeTeam", {}).get("name", "Команда 1")
+            away = event.get("awayTeam", {}).get("name", "Команда 2")
+            
+            # Применяем наш словарь переводов
+            home_ru = translate_team(home)
+            away_ru = translate_team(away)
+            
+            # ID матча
+            fixture_id = event.get("id")
+            
+            btn = types.InlineKeyboardButton(f"{home_ru} vs {away_ru}", callback_data=f"create_{fixture_id}")
             markup.add(btn)
-        bot.send_message(message.chat.id, "Выбери матч:", reply_markup=markup)
-    except Exception as e: bot.send_message(message.chat.id, f"❌ Ошибка: {e}")
+            
+        bot.send_message(message.chat.id, "Выбери матч для создания ставок:", reply_markup=markup)
+        
+    except Exception as e:
+        bot.send_message(message.chat.id, f"❌ Ошибка sports-skills: {e}")
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('create_'))
 def create_match_from_api(call):

@@ -240,7 +240,7 @@ def today_matches(message):
     try:
         # Получаем матчи АПЛ (или другой лиги) на сегодня
         # Можно попробовать premier-league или la-liga
-        data = football.get_scoreboard(competition_id="premier-league")
+        data = football.get_daily_schedule()
         
         events = data.get("data", {}).get("events", [])
         

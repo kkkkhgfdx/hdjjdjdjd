@@ -1,3 +1,4 @@
 pyTelegramBotAPI
 Flask
+datasportsapi
 sports-skills
